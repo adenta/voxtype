@@ -3953,11 +3953,10 @@ impl Daemon {
                             if let (Some(s), Some(chain)) =
                                 (streaming_session.as_mut(), streaming_chain.as_ref())
                             {
-                                let pp = self.post_processor.as_ref();
                                 if let Err(e) = s.commit_segment(
                                     chain,
                                     &text,
-                                    pp,
+                                    Some(&self.text_processor),
                                     self.config.output.pre_output_command.as_deref(),
                                     self.config.output.post_output_command.as_deref(),
                                 ).await {
@@ -3979,6 +3978,7 @@ impl Daemon {
                                     chain,
                                     backspace,
                                     &text,
+                                    Some(&self.text_processor),
                                     self.config.output.pre_output_command.as_deref(),
                                     self.config.output.post_output_command.as_deref(),
                                 ).await {
