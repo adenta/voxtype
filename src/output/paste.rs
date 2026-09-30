@@ -306,6 +306,8 @@ impl PasteOutput {
         // Paste mode uses the clipboard only as transient transport.
         let mut child = Command::new("wl-copy")
             .arg("--sensitive")
+            .arg("--type")
+            .arg(super::clipboard::WL_COPY_TEXT_MIME)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
