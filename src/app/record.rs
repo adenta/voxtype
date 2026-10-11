@@ -520,5 +520,4 @@ mod tests {
             assert!(!state_is_cancellable(s), "{s}");
         }
     }
-
 }

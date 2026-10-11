@@ -32,17 +32,12 @@
 //! key events on rewind. This is best-effort: on backends without a
 //! reliable BackSpace primitive (clipboard) it is a no-op.
 //!
-//! ## Post-process hook
+//! ## Text processing
 //!
-//! Each finalized segment is run through the configured post-process
-//! command if any, with `VOXTYPE_CONTEXT` set to the
-//! finalized-text-so-far (everything committed *before* this segment).
-//! This mirrors the eager-mode pattern in
-//! [`crate::output::post_process::PostProcessor::process_with_context`].
-//! Running per-segment preserves the latency win of streaming; running
-//! once at end-of-session would defeat it. Skipping the hook entirely
-//! would silently break users who rely on it for spelling/punctuation
-//! cleanup.
+//! Finalized text runs through `TextProcessor` for configured replacements
+//! and spoken punctuation, matching batch output. Partial text stays raw so
+//! backend backspace counts remain accurate. The external post-process command
+//! is bypassed during streaming; it can be used with batch output.
 
 use crate::error::OutputError;
 use crate::output::{output_with_fallback, OutputOptions, TextOutput};
@@ -508,7 +503,7 @@ mod tests {
         // Replace commits are finals too: the correction text is processed,
         // while the backspace count still refers to the raw partial tail.
         let mut session = StreamingSession::new();
-        session.observe_partial_delta("raw partial");
+        session.observe_partial("raw partial".into());
         session
             .replace_and_commit(&chain, 8, "vox type comma", Some(&tp), None, None)
             .await

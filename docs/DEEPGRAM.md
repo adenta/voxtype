@@ -25,6 +25,20 @@ endpoint = "https://api.deepgram.com/v1/listen"
 
 The existing HTTPS `endpoint` is also the source for the streaming URL. Voxtype converts `https` to `wss` internally (and loopback `http` to `ws` for tests), so no separate streaming endpoint is needed.
 
+## Selected upstream improvements
+
+This fork includes upstream fixes for explicit UTF-8 clipboard MIME types,
+start/cancel ordering and streaming cancellation, early daemon locking, text
+replacements and spoken punctuation on finalized streaming/file transcripts,
+live Omarchy theme updates in the Quickshell indicator, and git commit stamps
+in the reported version. The selected upstream commits retain their author
+attribution and source hashes in the git history.
+
+Buffered Deepgram output still inserts once after stopping. The destination
+guard still copies instead of typing after a focus change or authentication
+prompt, and transient paste content still uses `wl-copy --sensitive`. Configure
+text rules in `[text]`; streaming partials stay raw until they become final.
+
 ## Credentials
 
 Set `DEEPGRAM_API_KEY` in the daemon environment. It takes precedence over the optional `[deepgram] api_key` fallback:

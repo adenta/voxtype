@@ -147,7 +147,7 @@ fn paste(guard: Arc<DestinationGuard>, delay: u32) -> PasteOutput {
     )
     .with_destination_guard(Some(guard))
 }
-const NOTE: &str = "Guard test: café\n第二行";
+const NOTE: &str = "From café\n第二行";
 
 #[test]
 #[ignore = "spawned by destination_guard_integration with isolated tools"]
@@ -172,6 +172,11 @@ fn guarded_delivery_child() {
         );
         assert_eq!(read(&root, "keys").lines().count(), 2);
         assert_eq!(read(&root, "clipboard"), "previous clipboard");
+        assert!(read(&root, "copies")
+            .lines()
+            .next()
+            .unwrap()
+            .contains("--sensitive --type text/plain;charset=utf-8"));
         assert!(read(&root, "notices").is_empty());
 
         // A transient switch invalidates the whole recording even after returning.
@@ -186,6 +191,7 @@ fn guarded_delivery_child() {
         );
         assert!(read(&root, "keys").is_empty());
         assert_eq!(read(&root, "copies").lines().count(), 1);
+        assert!(read(&root, "copies").contains("--type text/plain;charset=utf-8"));
         assert!(read(&root, "notices").contains("Focus changed"));
         tokio::time::sleep(Duration::from_millis(1550)).await;
         assert_eq!(read(&root, "clipboard"), NOTE);
