@@ -155,6 +155,10 @@ tray-icon = "0.21.3"
 evdev = "0.13.2"
 inotify = "0.10"  # Watch /dev/input for device hotplug
 nix = { version = "0.29", features = ["signal", "process"] }  # Unix signals for IPC
+# Direct Wayland clipboard source (zwlr_data_control_v1) for paste-consumption
+# detection without shelling out to wl-copy.
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # MPRIS media-player control over the session bus. Talking D-Bus directly
 # instead of shelling out to playerctl lets us see MPRIS-compliant players
 # that playerctl silently filters out, and surfaces real errors on resume.

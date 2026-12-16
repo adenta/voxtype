@@ -36,6 +36,8 @@ pub mod pbcopy;
 pub mod post_process;
 pub mod session;
 pub mod streaming;
+#[cfg(target_os = "linux")]
+pub mod wayland_clipboard;
 pub mod wtype;
 pub mod xclip;
 pub mod ydotool;

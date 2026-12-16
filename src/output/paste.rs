@@ -917,6 +917,27 @@ impl TextOutput for PasteOutput {
         };
 
         // Step 1: Copy to clipboard
+        // On Linux Wayland with clipboard restoration enabled, own the Wayland
+        // data-control source directly so we can detect whether the target app
+        // actually requested the clipboard after the paste keystroke.
+        #[cfg(target_os = "linux")]
+        let mut wayland_offer = if self.restore_clipboard && detect() == DisplaySession::Wayland {
+            match super::wayland_clipboard::WaylandPasteOffer::start(&text_to_paste) {
+                Ok(offer) => Some(offer),
+                Err(e) => {
+                    tracing::debug!(
+                        "Wayland data-control offer unavailable ({}), falling back to wl-copy",
+                        e
+                    );
+                    self.copy_to_clipboard(&text_to_paste).await?;
+                    None
+                }
+            }
+        } else {
+            self.copy_to_clipboard(&text_to_paste).await?;
+            None
+        };
+        #[cfg(not(target_os = "linux"))]
         self.copy_to_clipboard(&text_to_paste).await?;
 
         // Pre-paste delay to ensure clipboard is set before pasting
@@ -928,6 +949,14 @@ impl TextOutput for PasteOutput {
         };
         tokio::time::sleep(std::time::Duration::from_millis(delay as u64)).await;
 
+        // Snapshot how many paste reads happened before the keystroke so
+        // background clipboard watchers don't masquerade as a real paste.
+        #[cfg(target_os = "linux")]
+        let sends_before_paste = wayland_offer
+            .as_ref()
+            .map(|o| o.text_send_count())
+            .unwrap_or(0);
+
         // Step 2: Simulate paste keystroke
         // Check after the settling delay and again immediately before each
         // driver's keystrokes. A block is terminal, never a driver failure.
@@ -937,6 +966,8 @@ impl TextOutput for PasteOutput {
         };
         match paste_result {
             Err(OutputError::DestinationBlocked) => {
+                #[cfg(target_os = "linux")]
+                drop(wayland_offer);
                 let reason = self
                     .block_reason()
                     .await
@@ -944,6 +975,53 @@ impl TextOutput for PasteOutput {
                 return self.copy_blocked(text, reason).await;
             }
             other => other?,
+        }
+
+        // Step 3: Verify a client actually read the clipboard after the paste
+        // keystroke. If nothing consumed it (e.g. no text box was focused),
+        // keep the dictation on the normal clipboard instead of restoring the
+        // old clipboard over it.
+        #[cfg(target_os = "linux")]
+        let mut skip_restore = false;
+        #[cfg(target_os = "linux")]
+        if let Some(ref offer) = wayland_offer {
+            const PASTE_ACK_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
+            match offer
+                .wait_for_paste_since(sends_before_paste, PASTE_ACK_TIMEOUT)
+                .await
+            {
+                super::wayland_clipboard::PasteObservation::Consumed => {
+                    tracing::debug!("Observed Wayland paste read after keystroke");
+                }
+                super::wayland_clipboard::PasteObservation::NotConsumed => {
+                    drop(wayland_offer);
+                    let clipboard =
+                        super::clipboard::ClipboardOutput::new(self.append_text.clone());
+                    if let Err(error) = clipboard.output(text).await {
+                        crate::notification::send(
+                            "Voxtype",
+                            "Nothing pasted, and copying dictation to the clipboard failed.",
+                        )
+                        .await;
+                        return Err(error);
+                    }
+                    tracing::info!(
+                        "No clipboard read observed after paste keystroke; kept dictation on clipboard"
+                    );
+                    crate::notification::send(
+                        "Voxtype",
+                        "Nothing pasted—dictation copied to clipboard.",
+                    )
+                    .await;
+                    return Ok(OutputDelivery::Clipboard);
+                }
+                super::wayland_clipboard::PasteObservation::Cancelled => {
+                    tracing::debug!(
+                        "Wayland paste offer was replaced by another selection; skipping clipboard restore"
+                    );
+                    skip_restore = true;
+                }
+            }
         }
 
         if self.auto_submit {
@@ -960,22 +1038,33 @@ impl TextOutput for PasteOutput {
         }
 
         // Restore original clipboard content if we saved something
-        if let Some(content) = original_clipboard {
-            // Wait for paste to complete before restoring
-            tokio::time::sleep(std::time::Duration::from_millis(
-                self.restore_clipboard_delay_ms as u64,
-            ))
-            .await;
+        #[cfg(target_os = "linux")]
+        let should_restore = !skip_restore;
+        #[cfg(not(target_os = "linux"))]
+        let should_restore = true;
+        if should_restore {
+            if let Some(content) = original_clipboard {
+                // Wait for paste to complete before restoring
+                tokio::time::sleep(std::time::Duration::from_millis(
+                    self.restore_clipboard_delay_ms as u64,
+                ))
+                .await;
 
-            match self.restore_clipboard_content(&content).await {
-                Ok(()) => {
-                    tracing::debug!("Restored original clipboard content");
-                }
-                Err(e) => {
-                    tracing::warn!("Failed to restore clipboard content: {}", e);
+                #[cfg(target_os = "linux")]
+                drop(wayland_offer.take());
+
+                match self.restore_clipboard_content(&content).await {
+                    Ok(()) => {
+                        tracing::debug!("Restored original clipboard content");
+                    }
+                    Err(e) => {
+                        tracing::warn!("Failed to restore clipboard content: {}", e);
+                    }
                 }
             }
         }
+        #[cfg(target_os = "linux")]
+        drop(wayland_offer);
 
         tracing::info!(
             "Text pasted via clipboard + {} ({} chars)",
