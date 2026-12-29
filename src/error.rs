@@ -134,6 +134,9 @@ pub enum OutputError {
         "Keyboard output stopped: {0}. No fallback was attempted; native output did not access the clipboard."
     )]
     KeyboardStopped(String),
+
+    #[error("Paste blocked by destination guard")]
+    DestinationBlocked,
     #[error("ydotool daemon not running.\n  Start with: systemctl --user start ydotool\n  Enable at boot: systemctl --user enable ydotool")]
     YdotoolNotRunning,
 

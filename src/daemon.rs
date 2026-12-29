@@ -1531,6 +1531,8 @@ pub struct Daemon {
     /// The output chain a stop disowned, kept to type what the backend
     /// sends after the stop once the session ends (see `end_streaming`).
     disowned_streaming_chain: Option<Vec<Box<dyn TextOutput>>>,
+    /// Recording-scoped Hyprland destination guard for buffered paste delivery.
+    active_destination_guard: Option<Arc<output::destination_guard::DestinationGuard>>,
     /// When the first stop request of the streaming session came, for the
     /// stop-to-delivery log line.
     streaming_stopped_at: Option<std::time::Instant>,
@@ -1935,6 +1937,7 @@ impl Daemon {
             streaming_stop_deadline: None,
             streaming_recovery_file_output_path: None,
             disowned_streaming_chain: None,
+            active_destination_guard: None,
             streaming_stopped_at: None,
 
             osd_supervisor_task: None,
@@ -2784,6 +2787,16 @@ impl Daemon {
             } else {
                 window::auto_submit_override(&self.config.output).await
             };
+
+        // Start before microphone capture; final buffered paste delivery takes
+        // ownership and cancellation drops it.
+        self.active_destination_guard = if self.config.output.destination_guard {
+            Some(Arc::new(
+                output::destination_guard::DestinationGuard::start().await,
+            ))
+        } else {
+            None
+        };
 
         let (capture, samples_rx) = match self.start_streaming_capture(track_silence).await {
             Ok(v) => v,
@@ -4151,6 +4164,7 @@ impl Daemon {
         self.streaming_stop_deadline = None;
         self.streaming_recovery_file_output_path = None;
         self.disowned_streaming_chain = None;
+        self.active_destination_guard = None;
         // A cancelled session delivers nothing to time.
         self.streaming_stopped_at = None;
 
@@ -7245,13 +7259,15 @@ impl Daemon {
         // happens to have focus by now (output.return_to_start_window).
         self.restore_start_window().await;
 
+        let destination_guard = self.active_destination_guard.take();
         #[cfg(test)]
         let output_chain = match self.history_test_output_chain.take() {
             Some(chain) => chain,
-            None => output::create_output_chain(output_config),
+            None => output::create_output_chain_with_guard(output_config, None, destination_guard),
         };
         #[cfg(not(test))]
-        let output_chain = output::create_output_chain(output_config);
+        let output_chain =
+            output::create_output_chain_with_guard(output_config, None, destination_guard);
 
         let history_context = self.history_context();
         let output_options = output::OutputOptions {
@@ -8558,6 +8574,7 @@ impl Daemon {
     }
 
     pub async fn run(&mut self) -> Result<()> {
+        self.config.validate_destination_guard()?;
         tracing::info!("Starting voxtype daemon");
 
         if !self.config.output.auto_submit_apps.is_empty() && !window::compositor_supported() {

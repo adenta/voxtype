@@ -316,6 +316,27 @@ impl Config {
         )
     }
 
+    /// Returns true when streaming audio is processed continuously but text is
+    /// committed only once the stream has finished draining.
+    pub fn streaming_buffers_output(&self) -> bool {
+        self.output.streaming_commit == super::StreamingCommit::OnStop
+    }
+
+    /// Guard single-paste buffered streaming dictation on Linux.
+    pub fn validate_destination_guard(&self) -> Result<(), crate::error::VoxtypeError> {
+        if self.output.destination_guard
+            && (!cfg!(target_os = "linux")
+                || self.output.mode != super::OutputMode::Paste
+                || !self.streaming_buffers_output()
+                || self.output.driver_order.is_some())
+        {
+            return Err(crate::error::VoxtypeError::Config(
+                "output.destination_guard requires Linux, output.mode = paste, output.streaming_commit = \"on_stop\", and no driver_order override".into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// Returns true when startup must replace push-to-talk with toggle mode.
     ///
     /// Only a compositor-managed release binding loses the release while text

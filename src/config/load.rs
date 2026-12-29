@@ -226,6 +226,7 @@ pub fn load_config(path: Option<&Path>) -> Result<Config, VoxtypeError> {
     let process_env = |name: &str| std::env::var_os(name);
     apply_env_overrides(&mut config, &Env::new(&process_env));
 
+    config.validate_destination_guard()?;
     Ok(config)
 }
 

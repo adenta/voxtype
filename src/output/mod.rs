@@ -30,6 +30,7 @@ pub mod cgevent;
 pub mod clipboard;
 pub(crate) mod clipboard_restore;
 pub mod deferred_notice;
+pub mod destination_guard;
 pub mod dotool;
 pub mod eitype;
 pub mod fallback;
@@ -314,7 +315,14 @@ pub async fn send_transcription_notification_titled(
     .await;
 }
 
-/// Trait for text output implementations
+/// Where the text was delivered, for safe streaming cancellation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutputDelivery {
+    Inserted,
+    Clipboard,
+}
+
+/// Trait for text output implementations.
 #[async_trait::async_trait]
 #[allow(
     clippy::double_must_use,
@@ -323,6 +331,18 @@ pub async fn send_transcription_notification_titled(
 pub trait TextOutput: Send + Sync {
     /// Output text (type it or copy to clipboard)
     async fn output(&self, text: &str) -> Result<(), OutputError>;
+
+    /// Preserve the delivery destination so streaming never rewinds copied text.
+    async fn output_delivery(&self, text: &str) -> Result<OutputDelivery, OutputError> {
+        self.output(text).await?;
+        Ok(
+            if self.name().starts_with("clipboard") || self.name().starts_with("xclip") {
+                OutputDelivery::Clipboard
+            } else {
+                OutputDelivery::Inserted
+            },
+        )
+    }
 
     /// Check if this output method is available
     async fn is_available(&self) -> bool;
@@ -481,6 +501,15 @@ pub fn create_output_chain_with_override(
     config: &OutputConfig,
     driver_override: Option<&[OutputDriver]>,
 ) -> Vec<Box<dyn TextOutput>> {
+    create_output_chain_with_guard(config, driver_override, None)
+}
+
+/// The guard is owned by the recording's output chain and drops on cancellation.
+pub fn create_output_chain_with_guard(
+    config: &OutputConfig,
+    driver_override: Option<&[OutputDriver]>,
+    guard: Option<std::sync::Arc<destination_guard::DestinationGuard>>,
+) -> Vec<Box<dyn TextOutput>> {
     let mut chain: Vec<Box<dyn TextOutput>> = Vec::new();
     #[cfg(target_os = "macos")]
     let _ = driver_override;
@@ -601,17 +630,26 @@ pub fn create_output_chain_with_override(
         }
         crate::config::OutputMode::Paste => {
             // Paste mode: clipboard + simulated paste keystroke.
-            chain.push(Box::new(paste::PasteOutput::new(
-                config.auto_submit,
-                config.append_text.clone(),
-                config.paste_keys.clone(),
-                config.paste_keys_terminal.clone(),
-                config.driver_order.clone(),
-                config.type_delay_ms,
-                config.effective_paste_delay_ms(),
-                config.restore_clipboard,
-                config.restore_clipboard_delay_ms,
-            )));
+            chain.push(Box::new(
+                paste::PasteOutput::new(
+                    config.auto_submit,
+                    config.append_text.clone(),
+                    config.paste_keys.clone(),
+                    config.paste_keys_terminal.clone(),
+                    config.driver_order.clone(),
+                    config.type_delay_ms,
+                    config.effective_paste_delay_ms(),
+                    config.restore_clipboard,
+                    config.restore_clipboard_delay_ms,
+                )
+                .with_destination_guard(if config.destination_guard {
+                    Some(guard.unwrap_or_else(|| {
+                        std::sync::Arc::new(destination_guard::DestinationGuard::unavailable())
+                    }))
+                } else {
+                    None
+                }),
+            ));
 
             // The modifier-release guard (wait_for_modifier_release) skips
             // keystroke-synthesizing methods -- including paste -- when a

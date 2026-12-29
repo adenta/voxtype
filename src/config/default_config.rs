@@ -336,6 +336,8 @@ translate = false
 mode = "type"
 
 # Fall back to clipboard if typing fails
+# Optional Hyprland window/authentication guard. Requires buffered Deepgram paste.
+# destination_guard = false
 fallback_to_clipboard = true
 
 # Keep the text of a transcription no output method could deliver, so it can

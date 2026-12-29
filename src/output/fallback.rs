@@ -557,21 +557,28 @@ pub(super) async fn run_chain(
         } else {
             text
         };
-        let attempt = output.output(text).await;
+        let attempt = output.output_delivery(text).await;
         if let Some(context) = history_context {
             context.capture().await;
         }
         match attempt {
-            Ok(()) => {
-                tracing::debug!("Text output via {}", output.name());
-                report.delivered_by = Some(output.name());
+            Ok(output_delivery) => {
+                let delivered_name = if output_delivery == super::OutputDelivery::Clipboard
+                    && !is_clipboard_method(output.name())
+                {
+                    "clipboard"
+                } else {
+                    output.name()
+                };
+                tracing::debug!("Text output via {}", delivered_name);
+                report.delivered_by = Some(delivered_name);
                 let delivery = match refusal {
-                    Some(copied) if is_clipboard_method(output.name()) => copied,
+                    Some(copied) if is_clipboard_method(delivered_name) => copied,
                     _ => Delivery::Delivered,
                 };
                 result = Ok(Delivered {
-                    driver: output.name().to_string(),
-                    fell_back: position > 0,
+                    driver: delivered_name.to_string(),
+                    fell_back: position > 0 || delivered_name != output.name(),
                     text: text.to_string(),
                     delivery,
                 });
