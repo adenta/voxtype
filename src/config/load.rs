@@ -1,7 +1,8 @@
 use super::parse::parse_config_salvaging;
 use super::{
     AssemblyAiConfig, Config, DeepgramConfig, ElevenLabsConfig, GgufConfig, OpenVinoConfig,
-    RemoteAudioFormat, SonioxConfig, StreamingRecoveryConfig, VoxtypeCloudConfig, XaiConfig,
+    RamblerConfig, RemoteAudioFormat, SonioxConfig, StreamingRecoveryConfig, VoxtypeCloudConfig,
+    XaiConfig,
 };
 use crate::error::VoxtypeError;
 use std::ffi::OsString;
@@ -90,6 +91,7 @@ fn apply_env_overrides(config: &mut Config, env: &Env) {
     config.meeting.apply_env(env);
     SonioxConfig::apply_env(&mut config.soniox, env);
     DeepgramConfig::apply_env(&mut config.deepgram, env);
+    RamblerConfig::apply_env(&mut config.rambler, env);
     XaiConfig::apply_env(&mut config.xai, env);
     AssemblyAiConfig::apply_env(&mut config.assemblyai, env);
     ElevenLabsConfig::apply_env(&mut config.elevenlabs, env);

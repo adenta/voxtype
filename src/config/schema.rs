@@ -663,6 +663,56 @@ pub const CONFIG_KEYS: &[KeySpec] = &[
     )
     .for_engine("deepgram"),
     spec(
+        "rambler.language",
+        "rambler",
+        "language",
+        KeyType::String,
+        "Engine",
+        "Language",
+        "Primary BCP-47 spoken language tag for Google Rambler (e.g., en-US).",
+    )
+    .for_engine("rambler"),
+    spec(
+        "rambler.streaming",
+        "rambler",
+        "streaming",
+        KeyType::Bool,
+        "Engine",
+        "Streaming",
+        "Stream audio over gRPC while recording; off sends the finished recording in one burst.",
+    )
+    .for_engine("rambler"),
+    spec(
+        "rambler.mask_offensive_words",
+        "rambler",
+        "mask_offensive_words",
+        KeyType::Bool,
+        "Engine",
+        "Mask offensive words",
+        "Ask Rambler to mask offensive words in the transcript.",
+    )
+    .for_engine("rambler"),
+    spec(
+        "rambler.timeout_secs",
+        "rambler",
+        "timeout_secs",
+        KeyType::Int { min: 1, max: 300 },
+        "Engine",
+        "Timeout (s)",
+        "Seconds to wait for connection and final transcript after audio ends.",
+    )
+    .for_engine("rambler"),
+    spec(
+        "rambler.endpoint",
+        "rambler",
+        "endpoint",
+        KeyType::String,
+        "Engine",
+        "Endpoint",
+        "Rambler S3 gRPC endpoint URL.",
+    )
+    .for_engine("rambler"),
+    spec(
         "whisper.remote_audio_format",
         "whisper",
         "remote_audio_format",
@@ -4410,6 +4460,7 @@ pub fn resolve(key: &str, cfg: &Config) -> Option<Json> {
     let ov = || cfg.openvino.clone().unwrap_or_default();
     let so = || cfg.soniox.clone().unwrap_or_default();
     let dg = || cfg.deepgram.clone().unwrap_or_default();
+    let rm = || cfg.rambler.clone().unwrap_or_default();
     let xai = || cfg.xai.clone().unwrap_or_default();
     let aai = || cfg.assemblyai.clone().unwrap_or_default();
     let el = || cfg.elevenlabs.clone().unwrap_or_default();
@@ -4473,6 +4524,12 @@ pub fn resolve(key: &str, cfg: &Config) -> Option<Json> {
         },
         "deepgram.timeout_secs" => json!(dg().timeout_secs),
         "deepgram.endpoint" => json!(dg().endpoint),
+
+        "rambler.language" => json!(rm().language),
+        "rambler.streaming" => json!(rm().streaming),
+        "rambler.mask_offensive_words" => json!(rm().mask_offensive_words),
+        "rambler.timeout_secs" => json!(rm().timeout_secs),
+        "rambler.endpoint" => json!(rm().endpoint),
 
         "parakeet.model" => json!(pk().model),
         "parakeet.max_window_secs" => json!(pk().max_window_secs),
@@ -5330,7 +5387,7 @@ mod tests {
                 // This opt-in has cross-field/platform requirements. Exercise
                 // the real loader with a supported configuration, not defaults.
                 if cfg!(target_os = "linux") {
-                    std::fs::write(&path, "engine = 'deepgram'\n[output]\nmode = 'paste'\n[deepgram]\nstreaming = true\ntype_partials = false\n").unwrap();
+                    std::fs::write(&path, "engine = 'deepgram'\n[output]\nmode = 'paste'\nstreaming_commit = 'on_stop'\n[deepgram]\nstreaming = true\n").unwrap();
                     "true".to_string()
                 } else {
                     "false".to_string()
@@ -5700,7 +5757,7 @@ mod tests {
         for name in config_set::ENGINE_NAMES {
             if matches!(
                 *name,
-                "whisper" | "deepgram" | "xai" | "assemblyai" | "elevenlabs"
+                "whisper" | "deepgram" | "rambler" | "xai" | "assemblyai" | "elevenlabs"
             ) {
                 continue; // unconditional engines have no Cargo feature entry
             }
@@ -5725,6 +5782,7 @@ mod tests {
                 "whisper"
                     | "soniox"
                     | "deepgram"
+                    | "rambler"
                     | "xai"
                     | "assemblyai"
                     | "elevenlabs"
@@ -6066,6 +6124,10 @@ mod tests {
         // Lists, which need a hand edit.
         "output.driver_order",
         "soniox.terms",
+        // Internal Rambler gRPC header overrides (hand edit if Google rotates them).
+        "rambler.api_key",
+        "rambler.android_package",
+        "rambler.android_cert",
     ];
 
     /// Tables of arbitrary keys, also a hand edit.
@@ -6111,7 +6173,7 @@ mod tests {
         .map(|t| format!("[{t}]\nmodel = \"m\"\n"))
         .collect();
         src.push_str(
-            "[elevenlabs]\n[streaming]\n[streaming_recovery]\n[output.post_process]\ncommand = \"cat\"\n\
+            "[rambler]\n[elevenlabs]\n[streaming]\n[streaming_recovery]\n[output.post_process]\ncommand = \"cat\"\n\
              [inference]\ndevice = \"cpu\"\nthreads = 1\ngpu_release = \"idle\"\n",
         );
         let cfg: Config = toml::from_str(&src).expect("materialized config parses");

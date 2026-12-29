@@ -977,6 +977,7 @@ fn send_macos_native(title: &str, body: &str, engine: Option<TranscriptionEngine
         | TranscriptionEngine::Cohere
         | TranscriptionEngine::Soniox
         | TranscriptionEngine::Deepgram
+        | TranscriptionEngine::Rambler
         | TranscriptionEngine::Xai
         | TranscriptionEngine::AssemblyAi
         | TranscriptionEngine::ElevenLabs

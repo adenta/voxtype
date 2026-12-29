@@ -85,6 +85,7 @@ pub fn preferred_backend(config: &Config) -> VadBackend {
             | TranscriptionEngine::Gguf
             | TranscriptionEngine::Soniox
             | TranscriptionEngine::Deepgram
+            | TranscriptionEngine::Rambler
             | TranscriptionEngine::Xai
             | TranscriptionEngine::AssemblyAi
             | TranscriptionEngine::ElevenLabs

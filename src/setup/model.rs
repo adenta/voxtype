@@ -2252,6 +2252,7 @@ pub fn model_only_language(engine: TranscriptionEngine, model: &str) -> Option<&
         TranscriptionEngine::Cohere
         | TranscriptionEngine::Soniox
         | TranscriptionEngine::Deepgram
+        | TranscriptionEngine::Rambler
         | TranscriptionEngine::Xai
         | TranscriptionEngine::AssemblyAi
         | TranscriptionEngine::ElevenLabs

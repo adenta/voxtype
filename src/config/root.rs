@@ -2,7 +2,8 @@ use super::{
     AssemblyAiConfig, AudioConfig, CohereConfig, DeepgramConfig, DolphinConfig, ElevenLabsConfig,
     EngineLanguage, EngineSection, GgufConfig, HotkeyConfig, MeetingConfig, MoonshineConfig,
     OmnilingualConfig, OpenVinoConfig, OutputConfig, ParaformerConfig, ParakeetConfig, Profile,
-    SenseVoiceConfig, SonioxConfig, StatusConfig, StreamingConfig, StreamingRecoveryConfig,
+    RamblerConfig, SenseVoiceConfig, SonioxConfig, StatusConfig, StreamingConfig,
+    StreamingRecoveryConfig,
     TextConfig, TranscriptionEngine, VadConfig, VoxtypeCloudConfig, WhisperConfig, XaiConfig,
 };
 use serde::{Deserialize, Serialize};
@@ -120,6 +121,11 @@ pub struct Config {
     /// (optional, only used when engine = "deepgram")
     #[serde(default)]
     pub deepgram: Option<DeepgramConfig>,
+
+    /// Google Rambler (Gboard S3 gRPC) STT configuration
+    /// (optional, only used when engine = "rambler")
+    #[serde(default)]
+    pub rambler: Option<RamblerConfig>,
     /// Device, threads and GPU memory policy shared by every engine.
     /// Parsed for forward compatibility; engines still read their own
     /// per-engine settings.
@@ -258,6 +264,7 @@ impl Default for Config {
             streaming: None,
             streaming_recovery: None,
             deepgram: None,
+            rambler: None,
             inference: super::InferenceConfig::default(),
             text: TextConfig::default(),
             vad: VadConfig::default(),
@@ -704,6 +711,11 @@ impl Config {
                 Some(deepgram) => Some(deepgram),
                 None => Some(DeepgramConfig::defaults()),
             },
+            // A missing [rambler] table runs on the defaults.
+            TranscriptionEngine::Rambler => match &self.rambler {
+                Some(rambler) => Some(rambler),
+                None => Some(RamblerConfig::defaults()),
+            },
             // A missing [xai] table runs on the defaults.
             TranscriptionEngine::Xai => match &self.xai {
                 Some(xai) => Some(xai),
@@ -763,6 +775,7 @@ impl Config {
             TranscriptionEngine::OpenVino => update(&mut self.openvino, change),
             TranscriptionEngine::Soniox => update(&mut self.soniox, change),
             TranscriptionEngine::Deepgram => update(&mut self.deepgram, change),
+            TranscriptionEngine::Rambler => update(&mut self.rambler, change),
             TranscriptionEngine::Xai => update(&mut self.xai, change),
             TranscriptionEngine::AssemblyAi => update(&mut self.assemblyai, change),
             TranscriptionEngine::ElevenLabs => update(&mut self.elevenlabs, change),

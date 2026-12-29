@@ -12,6 +12,7 @@ mod omnilingual;
 mod openvino;
 mod paraformer;
 mod parakeet;
+mod rambler;
 mod section;
 mod sensevoice;
 mod soniox;
@@ -40,6 +41,11 @@ pub use omnilingual::OmnilingualConfig;
 pub use openvino::{driver_packages as openvino_driver_packages, OpenVinoConfig};
 pub use paraformer::ParaformerConfig;
 pub use parakeet::{ParakeetConfig, ParakeetModelType};
+pub use rambler::{
+    RamblerConfig, RAMBLER_DEFAULT_ANDROID_CERT, RAMBLER_DEFAULT_ANDROID_PACKAGE,
+    RAMBLER_DEFAULT_API_KEY, RAMBLER_DEFAULT_ENDPOINT, RAMBLER_DEFAULT_LANGUAGE,
+    RAMBLER_DEFAULT_MODEL,
+};
 pub(crate) use section::EngineLanguage;
 pub use section::{EngineInfo, EngineLocation, EngineSection};
 pub use sensevoice::SenseVoiceConfig;

@@ -1341,7 +1341,7 @@ version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab8ecd87370524b461f8557c119c405552c396ed91fc0a8eec68679eab26f94a"
 dependencies = [
- "libloading 0.7.4",
+ "libloading 0.8.9",
 ]
 
 [[package]]
@@ -2530,6 +2530,25 @@ dependencies = [
  "libc",
  "pango-sys 0.22.0",
  "system-deps 7.0.8",
+]
+
+[[package]]
+name = "h2"
+version = "0.4.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b634322c4924093fe6a6e05ecbe5717cd3c6014934455f4ae8e5cf14ba3264a8"
+dependencies = [
+ "atomic-waker",
+ "bytes",
+ "fnv",
+ "futures-core",
+ "futures-sink",
+ "http",
+ "indexmap",
+ "slab",
+ "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]
@@ -5868,6 +5887,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
+ "libc",
  "pin-project-lite",
  "tokio",
 ]
@@ -6492,8 +6512,10 @@ dependencies = [
  "glib 0.22.7",
  "gtk4",
  "gtk4-layer-shell",
+ "h2",
  "half",
  "hound",
+ "http",
  "http-body-util",
  "hyper",
  "hyper-util",
@@ -6541,6 +6563,7 @@ dependencies = [
  "thiserror 1.0.69",
  "tokenizers 0.20.4",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite",
  "toml 0.8.23",
  "toml_edit 0.22.27",
@@ -6554,6 +6577,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-wlr",
+ "webpki-roots 1.0.11",
  "wgpu",
  "which",
  "whisper-rs",

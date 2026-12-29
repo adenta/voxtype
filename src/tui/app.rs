@@ -1073,6 +1073,7 @@ fn detect_missing_model() -> Option<MissingModel> {
         // Cloud engines have no local model to probe.
         config::TranscriptionEngine::Soniox
         | config::TranscriptionEngine::Deepgram
+        | config::TranscriptionEngine::Rambler
         | config::TranscriptionEngine::Xai
         | config::TranscriptionEngine::AssemblyAi
         | config::TranscriptionEngine::ElevenLabs

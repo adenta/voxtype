@@ -234,6 +234,18 @@ impl TranscriptionEngine {
                 always_plain_text: false,
                 key: Some(&super::DEEPGRAM_KEY),
             },
+            TranscriptionEngine::Rambler => &EngineInfo {
+                display_name: "Rambler",
+                location: Cloud,
+                cargo_feature: None,
+                compiled: true,
+                icon: "\u{2728}", // ✨
+                local_model: false,
+                language_key: Some("rambler.language"),
+                unconfigured_model: super::RAMBLER_DEFAULT_MODEL,
+                always_plain_text: false,
+                key: None,
+            },
             TranscriptionEngine::Xai => &EngineInfo {
                 display_name: "xAI",
                 location: Cloud,
@@ -693,6 +705,7 @@ mod tests {
             assert_eq!(
                 missing,
                 engine != TranscriptionEngine::Whisper
+                    && engine != TranscriptionEngine::Rambler
                     && (info.key.is_none() || engine == TranscriptionEngine::Soniox),
                 "{}",
                 engine.name()

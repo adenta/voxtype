@@ -661,6 +661,7 @@ fn copy_section(to: &mut Config, from: &Config, engine: crate::config::Transcrip
         E::OpenVino => to.openvino = from.openvino.clone(),
         E::Soniox => to.soniox = from.soniox.clone(),
         E::Deepgram => to.deepgram = from.deepgram.clone(),
+        E::Rambler => to.rambler = from.rambler.clone(),
         E::Xai => to.xai = from.xai.clone(),
         E::AssemblyAi => to.assemblyai = from.assemblyai.clone(),
         E::ElevenLabs => to.elevenlabs = from.elevenlabs.clone(),

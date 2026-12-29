@@ -59,6 +59,8 @@ pub enum TranscriptionEngine {
     Soniox,
     /// Use Deepgram's cloud speech-to-text API, streaming or pre-recorded.
     Deepgram,
+    /// Use Google Rambler (Gboard S3 gRPC streaming/batch STT).
+    Rambler,
     /// Use xAI Grok Speech-to-Text (cloud batch REST `/v1/stt`).
     Xai,
     /// Use AssemblyAI's Dictation API (cloud batch REST, cleaned-up text).

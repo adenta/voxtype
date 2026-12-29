@@ -89,6 +89,7 @@ fn service_name(config: &Config) -> Option<&'static str> {
     match config.engine {
         Soniox => Some("Soniox"),
         Deepgram => Some("Deepgram"),
+        Rambler => Some("Rambler"),
         Xai => Some("xAI"),
         AssemblyAi => Some("AssemblyAI"),
         ElevenLabs => Some("ElevenLabs"),

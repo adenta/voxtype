@@ -67,6 +67,11 @@ tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
 futures-util = "0.3"
 # Async HTTP client for Soniox async transcription API (multipart upload + poll)
 reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+# Full-duplex HTTP/2 + TLS for Google Rambler gRPC backend
+h2 = "0.4"
+http = "1"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
 # Base64 audio payload encoding for the ElevenLabs realtime API.
 base64 = "0.22"
 

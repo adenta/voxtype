@@ -124,6 +124,7 @@ pub const ENGINE_NAMES: &[&str] = &[
     "gguf",
     "openvino",
     "deepgram",
+    "rambler",
     "xai",
     "assemblyai",
     "elevenlabs",

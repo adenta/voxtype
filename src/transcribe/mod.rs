@@ -27,6 +27,7 @@ pub use metadata::RuntimeMetadata;
 pub mod assemblyai;
 #[cfg(feature = "parakeet")]
 pub mod parakeet_streaming;
+pub mod rambler;
 pub mod remote;
 pub mod remote_fallback;
 pub mod sliding_window;
@@ -595,6 +596,9 @@ pub fn create_engine_transcriber(config: &Config) -> Result<Box<dyn Transcriber>
         // the environment, so a missing table means the defaults.
         TranscriptionEngine::Deepgram => Ok(Box::new(deepgram::DeepgramTranscriber::new(
             config.deepgram.clone().unwrap_or_default(),
+        )?)),
+        TranscriptionEngine::Rambler => Ok(Box::new(rambler::RamblerTranscriber::new(
+            config.rambler.clone().unwrap_or_default(),
         )?)),
         TranscriptionEngine::VoxtypeCloud => Ok(Box::new(
             voxtype_cloud::VoxtypeCloudTranscriber::new(

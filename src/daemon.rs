@@ -4491,6 +4491,7 @@ impl Daemon {
                 | crate::config::TranscriptionEngine::OpenVino
                 | crate::config::TranscriptionEngine::Soniox
                 | crate::config::TranscriptionEngine::Deepgram
+                | crate::config::TranscriptionEngine::Rambler
                 | crate::config::TranscriptionEngine::Xai
                 | crate::config::TranscriptionEngine::AssemblyAi
                 | crate::config::TranscriptionEngine::ElevenLabs
@@ -4532,6 +4533,7 @@ impl Daemon {
                 | crate::config::TranscriptionEngine::OpenVino
                 | crate::config::TranscriptionEngine::Soniox
                 | crate::config::TranscriptionEngine::Deepgram
+                | crate::config::TranscriptionEngine::Rambler
                 | crate::config::TranscriptionEngine::Xai
                 | crate::config::TranscriptionEngine::AssemblyAi
                 | crate::config::TranscriptionEngine::ElevenLabs
@@ -5107,6 +5109,7 @@ impl Daemon {
                 | crate::config::TranscriptionEngine::OpenVino
                 | crate::config::TranscriptionEngine::Soniox
                 | crate::config::TranscriptionEngine::Deepgram
+                | crate::config::TranscriptionEngine::Rambler
                 | crate::config::TranscriptionEngine::Xai
                 | crate::config::TranscriptionEngine::AssemblyAi
                 | crate::config::TranscriptionEngine::ElevenLabs
@@ -8247,6 +8250,7 @@ impl Daemon {
             | crate::config::TranscriptionEngine::OpenVino
             | crate::config::TranscriptionEngine::Soniox
             | crate::config::TranscriptionEngine::Deepgram
+            | crate::config::TranscriptionEngine::Rambler
             | crate::config::TranscriptionEngine::Xai
             | crate::config::TranscriptionEngine::AssemblyAi
             | crate::config::TranscriptionEngine::ElevenLabs
