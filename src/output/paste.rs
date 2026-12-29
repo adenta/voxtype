@@ -445,8 +445,9 @@ impl PasteOutput {
             return copy_to_x11_clipboard(text.as_bytes()).await;
         }
 
-        // Spawn wl-copy with stdin pipe
+        // Paste mode uses the clipboard only as transient transport.
         let mut child = Command::new("wl-copy")
+            .arg("--sensitive")
             .arg("--type")
             .arg(super::clipboard::WL_COPY_TEXT_MIME)
             .stdin(Stdio::piped())
