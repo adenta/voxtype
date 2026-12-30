@@ -3929,9 +3929,19 @@ impl Daemon {
             }
         }
 
+        let prefer_deepgram =
+            self.config.engine == crate::config::TranscriptionEngine::Rambler
+                && self.config.deepgram.is_some();
         let prefer_whisper =
-            self.config.engine.info().location == crate::config::EngineLocation::Cloud;
-        let fallback = if prefer_whisper { "Whisper" } else { "batch" };
+            !prefer_deepgram
+                && self.config.engine.info().location == crate::config::EngineLocation::Cloud;
+        let fallback = if prefer_deepgram {
+            "Deepgram"
+        } else if prefer_whisper {
+            "Whisper"
+        } else {
+            "batch"
+        };
         tracing::warn!(
             "Streaming session ended without text; recovering {:.1}s with {} transcription",
             audio_duration,
@@ -3944,6 +3954,8 @@ impl Daemon {
 
         let preloaded = self.transcriber_preloaded.clone();
         let running_config = self.config.clone();
+        let mut deepgram_config = self.config.clone();
+        deepgram_config.engine = crate::config::TranscriptionEngine::Deepgram;
         let mut whisper_config = self.config.clone();
         whisper_config.engine = crate::config::TranscriptionEngine::Whisper;
         self.active_transcriber = None;
@@ -3962,6 +3974,32 @@ impl Daemon {
                     }
                 }
             };
+            if prefer_deepgram {
+                match crate::transcribe::create_transcriber(&deepgram_config)
+                    .and_then(|t| t.transcribe(&samples))
+                {
+                    Ok(text) if !text.trim().is_empty() => return Ok(text),
+                    Ok(_) => {
+                        tracing::warn!(
+                            "Deepgram recovery returned empty text; falling back to Whisper"
+                        );
+                    }
+                    Err(error) => {
+                        tracing::warn!(
+                            "Deepgram recovery failed ({error}); falling back to Whisper"
+                        );
+                    }
+                }
+                return match build(true) {
+                    Ok(transcriber) => transcriber.transcribe(&samples),
+                    Err(error) => {
+                        tracing::warn!(
+                            "Whisper fallback unavailable ({error}); trying running engine"
+                        );
+                        build(false)?.transcribe(&samples)
+                    }
+                };
+            }
             match build(prefer_whisper) {
                 Ok(transcriber) => transcriber.transcribe(&samples),
                 Err(error) => {
@@ -3976,7 +4014,13 @@ impl Daemon {
             "Dictation Recovered",
             &format!(
                 "Streaming ended before it typed anything. Transcribing the recording with {} instead.",
-                if prefer_whisper { "Whisper" } else { "batch transcription" }
+                if prefer_deepgram {
+                    "Deepgram"
+                } else if prefer_whisper {
+                    "Whisper"
+                } else {
+                    "batch transcription"
+                }
             ),
             self.config.output.notification.show_engine_icon,
             self.config.engine,

@@ -445,9 +445,43 @@ where
 
     let read_result = read_grpc_response(response_fut, ended, timeout).await;
 
-    writer.abort();
+    let writer_err = if writer.is_finished() {
+        match writer.await {
+            Ok(Err(e)) => Some(e),
+            Err(e) if !e.is_cancelled() => Some(TranscribeError::RemoteError(format!(
+                "Rambler writer task failed: {}",
+                e
+            ))),
+            _ => None,
+        }
+    } else {
+        writer.abort();
+        None
+    };
     conn_task.abort();
-    read_result
+
+    match read_result {
+        Ok(text) if text.trim().is_empty() => {
+            if let Some(err) = writer_err {
+                tracing::warn!(
+                    "Rambler gRPC writer failed before transcript arrived: {}",
+                    err
+                );
+                Err(err)
+            } else {
+                Ok(text)
+            }
+        }
+        other => {
+            if let Some(err) = writer_err {
+                tracing::debug!(
+                    "Rambler gRPC writer error (ignored, read completed): {}",
+                    err
+                );
+            }
+            other
+        }
+    }
 }
 
 async fn send_all_h2(
@@ -531,6 +565,8 @@ async fn read_grpc_response(
     let mut body = response.into_body();
     let mut buf = BytesMut::new();
     let mut final_text: Option<String> = None;
+    let mut frames_received: usize = 0;
+    let mut aawe_frames: usize = 0;
 
     loop {
         let next_chunk = if ended.load(Ordering::Acquire) {
@@ -570,6 +606,7 @@ async fn read_grpc_response(
             }
             buf.advance(5);
             let payload = buf.split_to(len);
+            frames_received += 1;
 
             match pb::parse_s3_response(&payload) {
                 pb::S3Response::Error { code, message } => {
@@ -579,13 +616,20 @@ async fn read_grpc_response(
                     )));
                 }
                 pb::S3Response::FinalText(text) => {
-                    final_text = Some(text);
-                    // Return immediately once audio ended and the final result arrived.
-                    if ended.load(Ordering::Acquire) {
-                        return Ok(final_text.unwrap_or_default());
+                    aawe_frames += 1;
+                    if !text.trim().is_empty() {
+                        final_text = Some(text);
+                        // Return immediately once audio ended and a non-empty final result arrived.
+                        if ended.load(Ordering::Acquire) {
+                            return Ok(final_text.unwrap_or_default());
+                        }
                     }
                 }
-                pb::S3Response::Other => {}
+                pb::S3Response::Other => {
+                    if pb::has_aawe(&payload) {
+                        aawe_frames += 1;
+                    }
+                }
             }
         }
     }
@@ -606,7 +650,16 @@ async fn read_grpc_response(
     }
 
     // Clean end with no transcript (silence) is an empty string, not an error.
-    Ok(final_text.unwrap_or_default())
+    let text = final_text.unwrap_or_default();
+    if text.trim().is_empty() {
+        tracing::warn!(
+            "Rambler gRPC stream ended with empty transcript (frames={}, aawe_frames={}, ended={})",
+            frames_received,
+            aawe_frames,
+            ended.load(Ordering::Acquire)
+        );
+    }
+    Ok(text)
 }
 
 fn grpc_frame(payload: &[u8]) -> Vec<u8> {
@@ -1087,6 +1140,45 @@ mod pb {
         })
     }
 
+    pub fn has_aawe(payload: &[u8]) -> bool {
+        first_bytes(payload, 1_253_625).is_some()
+    }
+
+    fn all_bytes(buf: &[u8], field: u32) -> Vec<&[u8]> {
+        decode_fields(buf)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(n, v)| match v {
+                FieldVal::Bytes(b) if n == field => Some(b),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn extract_span_text(span: &[u8]) -> Option<String> {
+        let span_text = first_bytes(span, 1)
+            .and_then(|b| std::str::from_utf8(b).ok())
+            .filter(|s| !s.trim().is_empty());
+
+        // Intent guard: when Rambler classifies speech as a non-dictation intent
+        // (e.g., COMPOSE = 4 where Gemini may answer a question, or a voice command
+        // where span.1 is omitted/empty), field 74956224.1 holds the user's own
+        // transcript. Prefer it so we never paste AI answers or drop commands.
+        if let Some(voice_action) = first_bytes(span, 74_956_224) {
+            let intent = first_varint(voice_action, 4).unwrap_or(USER_INTENT_DICTATION);
+            let va_transcript = first_bytes(voice_action, 1)
+                .and_then(|b| std::str::from_utf8(b).ok())
+                .filter(|s| !s.trim().is_empty());
+            if let Some(transcript) = va_transcript {
+                if intent != USER_INTENT_DICTATION || span_text.is_none() {
+                    return Some(transcript.to_string());
+                }
+            }
+        }
+
+        span_text.map(str::to_string)
+    }
+
     pub fn parse_s3_response(payload: &[u8]) -> S3Response {
         if let Some(status) = first_varint(payload, 1) {
             if status != 0 && status != 1 {
@@ -1105,33 +1197,32 @@ mod pb {
         let Some(eou) = first_bytes(aawe, 1) else {
             return S3Response::Other;
         };
-        let Some(span_holder) = first_bytes(eou, 3) else {
-            return S3Response::Other;
-        };
-        let Some(span) = first_bytes(span_holder, 3) else {
-            return S3Response::Other;
-        };
-        let Some(text) = first_bytes(span, 1).and_then(|b| std::str::from_utf8(b).ok()) else {
-            return S3Response::Other;
-        };
 
-        // Intent guard: when Rambler classifies speech as a non-dictation intent
-        // (e.g., COMPOSE = 4 where Gemini may answer a question), field 74956224.1
-        // holds the user's own transcript. Prefer it so we never paste AI answers.
-        if let Some(voice_action) = first_bytes(span, 74_956_224) {
-            let intent = first_varint(voice_action, 4).unwrap_or(USER_INTENT_DICTATION);
-            if intent != USER_INTENT_DICTATION {
-                if let Some(transcript) =
-                    first_bytes(voice_action, 1).and_then(|b| std::str::from_utf8(b).ok())
-                {
-                    if !transcript.is_empty() {
-                        return S3Response::FinalText(transcript.to_string());
-                    }
+        let mut parts: Vec<String> = Vec::new();
+        for span_holder in all_bytes(eou, 3) {
+            for span in all_bytes(span_holder, 3) {
+                if let Some(text) = extract_span_text(span) {
+                    parts.push(text);
                 }
             }
         }
 
-        S3Response::FinalText(text.to_string())
+        if parts.is_empty() {
+            return S3Response::Other;
+        }
+
+        let mut combined = String::new();
+        for part in parts {
+            if !combined.is_empty()
+                && !combined.ends_with(char::is_whitespace)
+                && !part.starts_with(char::is_whitespace)
+            {
+                combined.push(' ');
+            }
+            combined.push_str(&part);
+        }
+
+        S3Response::FinalText(combined)
     }
 }
 
@@ -1221,6 +1312,45 @@ mod tests {
             pb::parse_s3_response(&payload2),
             pb::S3Response::FinalText("Cleaned dictation.".to_string())
         );
+    }
+
+    #[test]
+    fn parse_response_voice_action_without_span_text_and_ignores_empty_span() {
+        // Voice action with omitted span.1 (e.g. a voice command) should still recover 74956224.1.
+        let mut voice_action = Vec::new();
+        pb::push_str(&mut voice_action, 1, "delete the last sentence");
+        pb::push_int(&mut voice_action, 4, 2);
+
+        let mut span = Vec::new();
+        pb::push_bytes(&mut span, 74_956_224, &voice_action);
+        let mut span_holder = Vec::new();
+        pb::push_bytes(&mut span_holder, 3, &span);
+        let mut eou = Vec::new();
+        pb::push_bytes(&mut eou, 3, &span_holder);
+        let mut aawe = Vec::new();
+        pb::push_bytes(&mut aawe, 1, &eou);
+        let mut payload = Vec::new();
+        pb::push_bytes(&mut payload, 1_253_625, &aawe);
+
+        assert_eq!(
+            pb::parse_s3_response(&payload),
+            pb::S3Response::FinalText("delete the last sentence".to_string())
+        );
+
+        // Empty span.1 with no voice_action should return Other, not FinalText("").
+        let mut empty_span = Vec::new();
+        pb::push_str(&mut empty_span, 1, "");
+        let mut sh_empty = Vec::new();
+        pb::push_bytes(&mut sh_empty, 3, &empty_span);
+        let mut eou_empty = Vec::new();
+        pb::push_bytes(&mut eou_empty, 3, &sh_empty);
+        let mut aawe_empty = Vec::new();
+        pb::push_bytes(&mut aawe_empty, 1, &eou_empty);
+        let mut payload_empty = Vec::new();
+        pb::push_bytes(&mut payload_empty, 1_253_625, &aawe_empty);
+
+        assert_eq!(pb::parse_s3_response(&payload_empty), pb::S3Response::Other);
+        assert!(pb::has_aawe(&payload_empty));
     }
 
     #[test]
