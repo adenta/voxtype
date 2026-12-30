@@ -94,12 +94,22 @@ impl Transcriber for RamblerTranscriber {
         let mut ogg = encoder.encode_samples(samples)?;
         ogg.extend_from_slice(&encoder.finish()?);
 
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(|e| TranscribeError::InitFailed(format!("Tokio runtime error: {}", e)))?;
-
-        let text = rt.block_on(run_batch_session(&self.config, &self.endpoint, ogg))?;
+        let config = self.config.clone();
+        let endpoint = self.endpoint.clone();
+        let text = std::thread::Builder::new()
+            .name("rambler-batch".into())
+            .spawn(move || {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(|e| {
+                        TranscribeError::InitFailed(format!("Tokio runtime error: {}", e))
+                    })?;
+                rt.block_on(run_batch_session(&config, &endpoint, ogg))
+            })
+            .map_err(|e| TranscribeError::InitFailed(format!("Thread spawn error: {}", e)))?
+            .join()
+            .map_err(|_| TranscribeError::InferenceFailed("Rambler batch thread panicked".into()))??;
         super::log_transcription("Rambler transcription", started, &text);
         Ok(text)
     }

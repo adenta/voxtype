@@ -334,6 +334,17 @@ pub fn engine_model_check(config: &Config, models_dir: &Path, soniox_env_key: bo
         return Check::ok(ID, "Voxtype Cloud engine: no local model needed");
     }
 
+    if engine == TranscriptionEngine::Rambler {
+        let rambler = config.rambler.clone().unwrap_or_default();
+        return Check::ok(
+            ID,
+            format!(
+                "Rambler cloud engine ({}, streaming={}): no local model or API key needed",
+                rambler.language, rambler.streaming
+            ),
+        );
+    }
+
     if engine == TranscriptionEngine::Whisper
         && config.whisper.effective_mode() == WhisperMode::Remote
     {
