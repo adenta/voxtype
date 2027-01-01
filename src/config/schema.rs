@@ -693,6 +693,16 @@ pub const CONFIG_KEYS: &[KeySpec] = &[
     )
     .for_engine("rambler"),
     spec(
+        "rambler.custom_instruction",
+        "rambler",
+        "custom_instruction",
+        KeyType::String,
+        "Engine",
+        "Custom instruction",
+        "Optional dictation instruction sent to Rambler (S3 InputBoxInfo.user_preferences), e.g. to preserve framing and avoid acting on spoken prompts.",
+    )
+    .for_engine("rambler"),
+    spec(
         "rambler.timeout_secs",
         "rambler",
         "timeout_secs",
@@ -4528,6 +4538,7 @@ pub fn resolve(key: &str, cfg: &Config) -> Option<Json> {
         "rambler.language" => json!(rm().language),
         "rambler.streaming" => json!(rm().streaming),
         "rambler.mask_offensive_words" => json!(rm().mask_offensive_words),
+        "rambler.custom_instruction" => opt_str(rm().custom_instruction.as_ref()),
         "rambler.timeout_secs" => json!(rm().timeout_secs),
         "rambler.endpoint" => json!(rm().endpoint),
 

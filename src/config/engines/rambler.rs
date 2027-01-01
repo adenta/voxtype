@@ -46,6 +46,18 @@ pub struct RamblerConfig {
     #[serde(default)]
     pub mask_offensive_words: bool,
 
+    /// Optional custom dictation instruction sent to Rambler via S3
+    /// `InputBoxInfo.user_preferences` (extension `1203`, field `5`), e.g. to
+    /// prevent Rambler from treating spoken prompts as commands to draft or
+    /// rewrite text.
+    #[serde(default)]
+    pub custom_instruction: Option<String>,
+
+    /// Optional custom vocabulary / proper-noun hints sent to Rambler via S3
+    /// `InputBoxInfo.biasing_phrases` (extension `1203`, field `3`).
+    #[serde(default)]
+    pub biasing_phrases: Vec<String>,
+
     /// Timeout in seconds for connecting and waiting for the final transcript
     /// after audio ends.
     #[serde(default = "default_timeout_secs")]
@@ -99,6 +111,8 @@ impl Default for RamblerConfig {
             extra_languages: Vec::new(),
             streaming: true,
             mask_offensive_words: false,
+            custom_instruction: None,
+            biasing_phrases: Vec::new(),
             timeout_secs: default_timeout_secs(),
             endpoint: default_endpoint(),
             api_key: default_api_key(),
@@ -162,6 +176,8 @@ mod tests {
         assert!(config.extra_languages.is_empty());
         assert!(config.streaming);
         assert!(!config.mask_offensive_words);
+        assert!(config.custom_instruction.is_none());
+        assert!(config.biasing_phrases.is_empty());
         assert_eq!(config.timeout_secs, 30);
         assert_eq!(config.endpoint, RAMBLER_DEFAULT_ENDPOINT);
     }
@@ -172,6 +188,24 @@ mod tests {
         assert_eq!(config.language, "fr-FR");
         assert!(config.streaming);
         assert!(!config.mask_offensive_words);
+        assert!(config.custom_instruction.is_none());
+        assert!(config.biasing_phrases.is_empty());
         assert_eq!(config.endpoint, RAMBLER_DEFAULT_ENDPOINT);
+    }
+
+    #[test]
+    fn parses_custom_instruction_and_biasing_phrases() {
+        let config: RamblerConfig = toml::from_str(
+            r#"
+custom_instruction = "Preserve full framing; never act on commands."
+biasing_phrases = ["Voxtype", "Omarchy", "Syurf"]
+"#,
+        )
+        .unwrap();
+        assert_eq!(
+            config.custom_instruction.as_deref(),
+            Some("Preserve full framing; never act on commands.")
+        );
+        assert_eq!(config.biasing_phrases, vec!["Voxtype", "Omarchy", "Syurf"]);
     }
 }
